@@ -8,6 +8,14 @@ keine npm-Abhängigkeiten. Cloudflare baut jeden Push auf `main` automatisch.
 - Jede Reise ist eine Datei `public/assets/trips/<id>.js`, die sich in `window.TRIPS` einträgt (Aufbau wie `florenz.js`).
   Neue Reise: Datei + `<script>` in `index.html` + Eintrag in `sw.js` (`PRECACHE`) + Icon in `public/icons/`,
   optional Farbschema `[data-theme="<id>"]` in `app.css`.
+- „Meine Reisen“: Anstehend, dann „Wohin im <nächster Monat>?“ (`monthIdeasHtml`: die ersten 8 Tipps aus `INSPIRATION_MONTHS`,
+  Handy als Wisch-Leiste, ab 900px als 4er-Raster; Antippen stellt den Reisemonat der Inspiration um), gemerkte Ideen,
+  Vergangen (mit Bilanz Reisen/Tage). Ohne anstehende Reise zeigt die Status-Zeile „Nächste Reise noch offen“.
+- Bewegung (Skills `apple-design-web`, `emil-design-eng` im Kochbuch-Repo): `--ease-out` für Antippen/Erscheinen, `--ease-drawer`
+  fürs Blatt; Blatt folgt dem Finger 1:1 (Transition beim Ziehen aus), Gummiband nach oben, Schließen nach Schwung-Projektion.
+  Seitenwechsel Übersicht ↔ Reise per Cross-Document View Transition, das App-Icon gleitet (`view-transition-name: icon-<id>`).
+  `assets/vt.js` (ohne defer im Kopf) fängt abgebrochene Übergänge ab; Skript-Navigationen laufen über `go()` und überspringen ihn.
+  Reduzierte Bewegung: nur kurze Überblendungen. Fotos auf Karten in echten Farben (neutraler Verlauf unten, kein Farbschleier).
 - Startseite hat zwei Reiter: „Meine Reisen“ und „Inspiration“ (`#inspiration`, `#inspiration/<id>` öffnet ein Ziel).
   Ziele stehen in `public/assets/inspiration.js` (`temps` = 12 Monats-Höchstwerte, `hotel`/`fly` = Preisspannen in €,
   Flugzeit (ab 7 Std. = „Fernreise“), `rain` = Regenzeit-Monate, Tags, Highlights, Wochenplan, `wiki` fürs Foto,

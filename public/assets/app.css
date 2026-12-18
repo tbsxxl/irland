@@ -20,6 +20,8 @@
   --shadow:0 1px 1px rgba(0,0,0,.02),0 4px 16px -6px rgba(0,0,0,.08);
   --shadow-float:0 6px 24px -6px rgba(0,0,0,.22),0 1px 3px rgba(0,0,0,.08);
   --ease:cubic-bezier(.25,.8,.25,1);
+  --ease-out:cubic-bezier(.23,1,.32,1);       /* kräftiges ease-out für Erscheinen/Antippen */
+  --ease-drawer:cubic-bezier(.32,.72,0,1);    /* iOS-Blatt-Kurve */
   --tabbar-h:72px;
   color-scheme:light dark;
 }
@@ -79,8 +81,9 @@ h1,h2,h3,p{margin:0}
 
 /* ---------- Bausteine ---------- */
 main{padding-top:8px}
-.panel{animation:fadeIn .25s var(--ease)}
-@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* Reiterwechsel passiert oft: nur eine kurze Überblendung, keine Bewegung */
+.panel{animation:fadeIn .15s var(--ease-out)}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .section{margin:0 0 28px}
 .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 4px 8px}
 .section-head h2{font-size:1.2941rem;font-weight:700;letter-spacing:-.02em}
@@ -243,22 +246,46 @@ main{padding-top:8px}
 /* ---------- Übersicht aller Reisen ---------- */
 .hub-list{display:grid;gap:16px}
 @media (min-width:720px){.hub-list{grid-template-columns:1fr 1fr}}
-.trip-card{display:block;overflow:hidden;border-radius:var(--r-xl);background:var(--card);box-shadow:var(--shadow);color:inherit;transition:transform .2s var(--ease)}
+.trip-card{display:block;overflow:hidden;border-radius:var(--r-xl);background:var(--card);box-shadow:var(--shadow);color:inherit;transition:transform .16s var(--ease-out)}
 .trip-card:active{transform:scale(.98)}
 .trip-cover{position:relative;display:flex;align-items:flex-end;gap:14px;min-height:132px;padding:18px;background:linear-gradient(160deg,var(--grad-a),var(--grad-b));color:#fff}
 .trip-cover img{width:56px;height:56px;border-radius:13px;box-shadow:0 0 0 1px rgba(255,255,255,.35),0 6px 18px -6px rgba(0,0,0,.35)}
-.trip-cover .t{font-size:1.5294rem;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.trip-cover .t{font-size:1.5294rem;font-weight:700;letter-spacing:-.02em;line-height:1.1;text-shadow:0 1px 12px rgba(0,0,0,.25)}
 .trip-cover .d{font-size:0.8235rem;opacity:.9;margin-top:3px}
 .trip-cover .badge{position:absolute;top:14px;right:14px;padding:5px 11px;border-radius:999px;background:rgba(0,0,0,.3);font-size:13px;font-weight:600}
 .trip-foot{display:flex;align-items:center;gap:16px;padding:12px 18px;font-size:0.8235rem;color:var(--label-2)}
 .trip-foot span{display:inline-flex;align-items:center;gap:5px}
 .trip-foot .go{margin-left:auto;color:var(--label-3);font-size:1.0588rem}
-.trip-card.is-past .trip-cover{filter:saturate(.55)}
+.trip-card.is-past .badge{background:rgba(0,0,0,.45)}
 
 footer{padding:24px 0 32px;font-size:0.7059rem;color:var(--label-2);text-align:center}
 footer a{color:inherit;text-decoration:underline;text-decoration-color:var(--label-3)}
 
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity,background-color,color!important;transition-duration:.15s!important;scroll-behavior:auto!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+
+/* Seitenwechsel Übersicht ↔ Reise: Überblendung, das App-Icon gleitet an seinen Platz (Cross-Document View Transitions) */
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.22s;animation-timing-function:var(--ease-out)}
+::view-transition-group(*){animation-duration:.36s;animation-timing-function:var(--ease-drawer)}
+
+/* „Wohin im <Monat>?“ auf der Übersicht */
+.section-head .more{font-size:0.8824rem;font-weight:600;padding:12px 0;margin:-12px 0}
+.mi-row{display:flex;gap:12px;overflow-x:auto;margin:0 -16px;padding:2px 16px 8px;scroll-snap-type:x mandatory;scroll-padding:0 16px;scrollbar-width:none}
+.mi-row::-webkit-scrollbar{display:none}
+.mi{flex:0 0 min(240px,68vw);scroll-snap-align:start;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--r-lg);background:var(--card);box-shadow:var(--shadow);color:inherit;transition:transform .16s var(--ease-out)}
+.mi:active{transform:scale(.97)}
+.mi-photo{position:relative;aspect-ratio:4/3;background:linear-gradient(160deg,var(--ph-a),var(--ph-b))}
+.mi-photo .cover-photo::after{background:linear-gradient(180deg,rgba(0,0,0,.25),transparent 40%)}
+.mi-body{padding:10px 12px 12px}
+.mi .t{font-weight:700;font-size:1rem;letter-spacing:-.015em;overflow-wrap:anywhere}
+.mi .m{font-size:0.7647rem;color:var(--label-2);margin-top:1px}
+.mi .tip{margin-top:6px;font-size:0.8235rem;font-weight:500;color:var(--tip);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (min-width:900px){
+  .mi-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;margin:0;padding:0 0 4px}
+  .mi{flex:none}
+  @media (hover:hover){.mi:hover{transform:translateY(-2px)}.mi:hover:active{transform:scale(.98)}}
+}
 
 /* ---------- Merken, Teilen, Hinweise ---------- */
 .place .head{display:flex;gap:8px;align-items:flex-start}
@@ -290,7 +317,7 @@ a.row .trail{color:var(--label-3);font-size:1.0588rem}
 .trip-cover{overflow:hidden}
 .cover-photo{position:absolute;inset:0;z-index:0}
 .cover-photo img{width:100%;height:100%;object-fit:cover}
-.cover-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 20%,color-mix(in srgb,var(--grad-b) 80%,rgba(0,0,0,.6)) 100%)}
+.cover-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18),transparent 28%,transparent 45%,rgba(0,0,0,.62))}
 .trip-cover > :not(.cover-photo){position:relative;z-index:1}
 .trip-cover .badge{position:absolute}
 .trip-cover:has(.cover-photo.is-loaded){min-height:180px}
@@ -337,7 +364,7 @@ a.row .trail{color:var(--label-3);font-size:1.0588rem}
 /* ---------- Detailblatt ---------- */
 .sheet{position:fixed;inset:0;z-index:3000}
 .sheet-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;transition:opacity .25s var(--ease)}
-.sheet-panel{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;background:var(--sheet-bg);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.2);padding-bottom:calc(16px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.9,.25,1);outline:none}
+.sheet-panel{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;background:var(--sheet-bg);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.2);padding-bottom:calc(16px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .4s var(--ease-drawer);outline:none}
 .sheet.is-open .sheet-backdrop{opacity:1}
 .sheet.is-open .sheet-panel{transform:translateY(0)}
 @media (min-width:720px){

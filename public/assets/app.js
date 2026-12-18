@@ -3,6 +3,8 @@
 (() => {
   "use strict";
   const TRIPS = window.TRIPS || [];
+  // Per Skript ausgelöste Seitenwechsel ohne Übergang (siehe assets/vt.js)
+  const go = (url, replace = false) => { window.noVT = true; replace ? location.replace(url) : (location.href = url); };
   // CARTO-Basemaps-Schlüssel (nur für Kartenkacheln; im CARTO-Dashboard auf die eigene Domain beschränken)
   const CARTO_KEY = "cb1_45hl_1_a993a77a0790827a9e06d41f";
 
@@ -207,10 +209,11 @@
     // Ungesicherte Eingaben in einem Formular-Blatt: erst nachfragen (Apple HIG „Sheets“)
     if (!fromHistory && sheetDirty && !confirm("Änderungen verwerfen?")) { $(".sheet-panel").style.transform = ""; return; }
     sheetDirty = false;
+    $(".sheet-panel").style.transform = "";  // gleitet von der aktuellen (gezogenen) Lage aus weg
     sheet.classList.remove("is-open");
     document.documentElement.classList.remove("has-sheet");
     setBackgroundInert(false);
-    setTimeout(() => { sheet.hidden = true; $(".sheet-panel").style.transform = ""; }, 260);
+    setTimeout(() => { if (!sheet.classList.contains("is-open")) sheet.hidden = true; }, 400);
     if (sheetHistory && !fromHistory) { sheetHistory = false; history.back(); }
     sheetHistory = false;
     sheetFrom && sheetFrom.focus && sheetFrom.focus({ preventScroll: true });
@@ -224,18 +227,34 @@
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
     window.addEventListener("popstate", () => { if (sheetHistory) { sheetHistory = false; closeSheet(true); } });
-    let y0 = null, dy = 0;
-    panel.addEventListener("touchstart", (e) => { if (panel.scrollTop <= 0) { y0 = e.touches[0].clientY; dy = 0; } }, { passive: true });
+    // Wischen nach unten: folgt dem Finger 1:1 (ohne Transition), nach oben mit Gummiband-Widerstand.
+    // Beim Loslassen zählt, wohin der Schwung trägt (Apples Projektion), nicht nur die gezogene Strecke.
+    let y0 = null, dy = 0, hist = [];
+    const rubber = (x, d = 300) => (x * d * 0.55) / (d + 0.55 * Math.abs(x));
+    const project = (v) => (v / 1000) * 0.998 / (1 - 0.998);  // px/s → zusätzliche Strecke
+    panel.addEventListener("touchstart", (e) => {
+      if (panel.scrollTop > 0) return;
+      y0 = e.touches[0].clientY; dy = 0; hist = [[y0, e.timeStamp]];
+    }, { passive: true });
     panel.addEventListener("touchmove", (e) => {
       if (y0 === null) return;
-      dy = Math.max(0, e.touches[0].clientY - y0);
-      panel.style.transform = dy ? `translateY(${dy}px)` : "";
+      const y = e.touches[0].clientY, raw = y - y0;
+      hist.push([y, e.timeStamp]); if (hist.length > 5) hist.shift();
+      if (raw < 0 && panel.scrollTop > 0) { y0 = null; panel.style.transition = panel.style.transform = ""; return; }
+      dy = raw > 0 ? raw : 0;
+      panel.style.transition = "none";
+      panel.style.transform = raw ? `translateY(${raw > 0 ? raw : rubber(raw)}px)` : "";
     }, { passive: true });
-    panel.addEventListener("touchend", () => {
+    const release = () => {
       if (y0 === null) return;
       y0 = null;
-      if (dy > 90) closeSheet(); else panel.style.transform = "";
-    });
+      const [a, b] = [hist[0], hist[hist.length - 1]];
+      const v = b && b[1] > a[1] ? ((b[0] - a[0]) / (b[1] - a[1])) * 1000 : 0;
+      panel.style.transition = "";
+      if (dy > 10 && dy + project(v) > panel.offsetHeight * 0.4) closeSheet(); else panel.style.transform = "";
+    };
+    panel.addEventListener("touchend", release);
+    panel.addEventListener("touchcancel", release);
   }
 
   // ---------- Kompakte Titelleiste: erscheint, sobald die große Überschrift aus dem Bild ist ----------
@@ -261,6 +280,19 @@
       `<a class="idea" href="#inspiration/${esc(d.id)}">${wikiSlot(d.wiki, "cover-photo", "thumb")}<div class="t">${esc(d.name)}</div><div class="m">${esc(d.country)}</div></a>`).join("")}
       <a class="idea-more" href="#inspiration">Alle Ideen</a></div></div>`;
   }
+  // „Wohin im <Monat>?“: die Tipps des nächsten Monats (Reihenfolge = Rang) als Karten-Leiste
+  function monthIdeasHtml() {
+    const m = (new Date().getMonth() + 1) % 12, ids = Object.keys(INSPO_MONTHS[m + 1] || {});
+    const list = ids.map((id) => INSPO.find((d) => d.id === id)).filter(Boolean).slice(0, 8);
+    if (!list.length) return "";
+    return `<section class="section month-ideas" aria-labelledby="mIdeasH">
+      <div class="section-head"><h2 id="mIdeasH">Wohin im ${MONTHS[m]}?</h2><a class="more" href="#inspiration" data-month-go="${m}">Alle ${ids.length} Tipps</a></div>
+      <div class="mi-row">${list.map((d) => { const t = d.temps[m]; return `<a class="mi" href="#inspiration/${esc(d.id)}" data-month-go="${m}">
+        <div class="mi-photo">${wikiSlot(d.wiki, "cover-photo", "large")}<span class="temp ${tempClass(t)}">${ic(tempIcon(t))}${t}°</span></div>
+        <div class="mi-body"><div class="t">${esc(d.name)}</div><div class="m">${esc(d.country)} · ${flightText(d.flight)}</div>
+        <p class="tip">${esc(INSPO_MONTHS[m + 1][d.id])}</p></div></a>`; }).join("")}</div>
+    </section>`;
+  }
   function renderHubList() {
     const order = { now: 0, soon: 1, past: 2 };
     const list = TRIPS.map((t) => ({ t, st: tripStatus(t) }))
@@ -268,14 +300,15 @@
         (a.st.kind === "past" ? b.t.start.localeCompare(a.t.start) : a.t.start.localeCompare(b.t.start)));
     const next = list.find((x) => x.st.kind !== "past");
     $("#subtitle").textContent = `${TRIPS.length} ${TRIPS.length === 1 ? "Reise" : "Reisen"} · Pläne, Karten & Checklisten`;
-    setStatus(next && (bookingStatus(next.t) || (next.st.kind === "now"
+    setStatus(next ? (bookingStatus(next.t) || (next.st.kind === "now"
       ? { icon: "map-pin", text: `Unterwegs: ${next.t.title}` }
-      : { icon: "plane", text: `${next.t.title} in ${next.st.days} ${next.st.days === 1 ? "Tag" : "Tagen"}` })));
+      : { icon: "plane", text: `${next.t.title} in ${next.st.days} ${next.st.days === 1 ? "Tag" : "Tagen"}` }))
+      : { icon: "sparkles", text: "Nächste Reise noch offen" });
 
     const card = ({ t, st }) => `<a class="trip-card t-${esc(t.theme)} ${st.kind === "past" ? "is-past" : ""}" href="/${esc(t.id)}/">
       <div class="trip-cover">
         ${wikiSlot(t.wiki, "cover-photo", "large")}
-        <img class="trip-icon" src="${esc(t.icon)}" alt="" width="56" height="56">
+        <img class="trip-icon" src="${esc(t.icon)}" alt="" width="56" height="56" style="view-transition-name:icon-${esc(t.id.replace(/[^\w-]/g, ""))}">
         <div><div class="t">${esc(t.title)}</div><div class="d">${esc(dateRange(t))}</div></div>
         <span class="badge">${esc(st.kind === "past" ? "Vorbei" : st.text)}</span>
       </div>
@@ -287,10 +320,13 @@
       </div>
     </a>`;
     const upcoming = list.filter((x) => x.st.kind !== "past"), past = list.filter((x) => x.st.kind === "past");
-    $("#hubList").innerHTML = !list.length ? `<div class="card empty">Noch keine Reise angelegt.</div>` : [
+    const pastDays = past.reduce((n, x) => n + x.t.days.length, 0);
+    $("#hubList").innerHTML = [
       upcoming.length ? `<div class="section"><div class="group-label">Anstehend</div><div class="hub-list">${upcoming.map(card).join("")}</div></div>` : "",
+      monthIdeasHtml(),
       ideasHtml(),
-      past.length ? `<div class="section"><div class="group-label">Vergangen</div><div class="hub-list">${past.map(card).join("")}</div></div>` : ""
+      past.length ? `<div class="section"><div class="group-label">Vergangen · ${past.length} ${past.length === 1 ? "Reise" : "Reisen"}, ${pastDays} Tage unterwegs</div><div class="hub-list">${past.map(card).join("")}</div></div>` : "",
+      !list.length ? `<div class="card empty">Noch keine Reise angelegt.</div>` : ""
     ].join("");
     observeWiki($("#hubList"));
   }
@@ -686,7 +722,7 @@
     const list = lsGet("mytrips", []).filter((t) => t.id !== id);
     list.push({ id, dest: destId, start, nights, pax });
     lsSet("mytrips", list);
-    location.href = `/${id}/`;
+    go(`/${id}/`);
   }
   function buildMyTrip(t) {
     const d = INSPO.find((x) => x.id === t.dest);
@@ -832,7 +868,7 @@
     // Alte Links aus der Zeit, als die Seite nur Irland war (/#entdecken usw.)
     const legacy = () => {
       if (/^#(plan|entdecken|infos|tag-)/.test(location.hash) && TRIPS.some((t) => t.id === "irland")) {
-        location.replace("/irland/" + location.hash); return true;
+        go("/irland/" + location.hash, true); return true;
       }
       return false;
     };
@@ -841,6 +877,12 @@
     window.addEventListener("hashchange", () => { if (!legacy()) { if (!$("#sheet").hidden) { sheetHistory = false; closeSheet(true); } hubRoute(); } });
     renderHub();
     initSheet(onHubSheetClick);
+    // Monatsideen: Reisemonat der Inspiration auf diesen Monat stellen, dann normal per Hash weiter
+    $("#hubList").addEventListener("click", (e) => {
+      const a = e.target.closest("[data-month-go]"); if (!a) return;
+      inspo.month = Number(a.dataset.monthGo); lsSet("inspo.month", inspo.month);
+      if (inspoReady) renderInspo();
+    });
     $("#hubTabs").addEventListener("click", (e) => {
       const b = e.target.closest("[data-hubtab]"); if (!b) return;
       history.replaceState(null, "", b.dataset.hubtab === "inspiration" ? "#inspiration" : location.pathname);
@@ -889,6 +931,7 @@
     $("#tripView").hidden = false;
     $("#back").hidden = false;
     $("#heroIcon").src = TRIP.icon;
+    $("#heroIcon").style.viewTransitionName = "icon-" + TRIP.id.replace(/[^\w-]/g, "");
     $("#eyebrow").textContent = dateRange(TRIP);
     $("#title").textContent = TRIP.title;
     $("#subtitle").textContent = TRIP.subtitle;
@@ -1523,7 +1566,7 @@
     if (!confirm(`Entwurf „${TRIP.title}“ löschen?`)) return;
     lsSet("mytrips", lsGet("mytrips", []).filter((t) => t.id !== TRIP.id));
     try { Object.keys(localStorage).filter((k) => k.startsWith(TRIP.id + ".")).forEach((k) => localStorage.removeItem(k)); } catch { /* privat */ }
-    location.href = "/";
+    go("/");
   }
   async function shareTrip() {
     const data = { title: `${TRIP.title} – Reiseplan`, url: `${location.origin}/${TRIP.id}/` };
