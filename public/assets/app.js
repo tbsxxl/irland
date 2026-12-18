@@ -21,16 +21,19 @@
   const DAY_MS = 864e5;
   const dateOf = (iso) => new Date(iso + "T00:00:00");
   function dayIndex(trip, now = new Date()) {
+    if (!trip.start) return NaN;  // Datum offen: kein Reisetag (alle Vergleiche falsch)
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     return Math.round((today - dateOf(trip.start)) / DAY_MS);
   }
   function tripStatus(trip) {
+    if (!trip.start) return { kind: "plan", days: 0, icon: "calendar", text: "Datum offen" };
     const i = dayIndex(trip), n = trip.days.length;
     if (i < 0) return { kind: "soon", days: -i, icon: "clock", text: i === -1 ? "Morgen geht’s los" : `Noch ${-i} Tage` };
     if (i < n) return { kind: "now", days: 0, icon: "map-pin", text: `Heute: Tag ${i + 1} von ${n}` };
     return { kind: "past", days: i, icon: "check", text: "Abgeschlossen" };
   }
   function dateRange(trip) {
+    if (!trip.start) return "Datum offen" + (trip.when ? " · " + trip.when : "");
     const a = dateOf(trip.start), b = dateOf(trip.end || trip.start);
     const f = (d, o) => d.toLocaleDateString("de-DE", o);
     return a.getMonth() === b.getMonth()
@@ -294,13 +297,13 @@
     </section>`;
   }
   function renderHubList() {
-    const order = { now: 0, soon: 1, past: 2 };
+    const order = { now: 0, soon: 1, plan: 2, past: 3 };
     const list = TRIPS.map((t) => ({ t, st: tripStatus(t) }))
       .sort((a, b) => order[a.st.kind] - order[b.st.kind] ||
-        (a.st.kind === "past" ? b.t.start.localeCompare(a.t.start) : a.t.start.localeCompare(b.t.start)));
+        (a.st.kind === "past" ? b.t.start.localeCompare(a.t.start) : (a.t.start || a.t.when || "").localeCompare(b.t.start || b.t.when || "")));
     const next = list.find((x) => x.st.kind !== "past");
     $("#subtitle").textContent = `${TRIPS.length} ${TRIPS.length === 1 ? "Reise" : "Reisen"} · Pläne, Karten & Checklisten`;
-    setStatus(next ? (bookingStatus(next.t) || (next.st.kind === "now"
+    setStatus(next ? (bookingStatus(next.t) || (next.st.kind === "plan" ? { icon: "calendar", text: `Als Nächstes: ${next.t.title}${next.t.when ? " · " + next.t.when : ""}` } : next.st.kind === "now"
       ? { icon: "map-pin", text: `Unterwegs: ${next.t.title}` }
       : { icon: "plane", text: `${next.t.title} in ${next.st.days} ${next.st.days === 1 ? "Tag" : "Tagen"}` }))
       : { icon: "sparkles", text: "Nächste Reise noch offen" });
@@ -310,7 +313,7 @@
         ${wikiSlot(t.wiki, "cover-photo", "large")}
         <img class="trip-icon" src="${esc(t.icon)}" alt="" width="56" height="56" style="view-transition-name:icon-${esc(t.id.replace(/[^\w-]/g, ""))}">
         <div><div class="t">${esc(t.title)}</div><div class="d">${esc(dateRange(t))}</div></div>
-        <span class="badge">${esc(st.kind === "past" ? "Vorbei" : st.text)}</span>
+        <span class="badge">${esc(st.kind === "past" ? "Vorbei" : st.kind === "plan" ? "Geplant" : st.text)}</span>
       </div>
       <div class="trip-foot">
         <span>${ic("calendar-days")}${t.days.length} Tage</span>
@@ -704,11 +707,14 @@
       <h2 id="sheetTitle">Reise nach ${esc(shortName(d))} planen</h2>
       <p class="sheet-note">Der Wochenplan wird als Entwurf übernommen – mit Tagesplan, Checklisten, Wetter und Karte. Buchungen kannst du danach unter „Infos“ eintragen.</p>
       <div class="list form">
-        <label class="row"><span class="main title">Anreise</span><input type="date" id="planStart" value="${defaultStart()}" min="${isoDay(new Date())}"></label>
+        <label class="row"><span class="main title">Datum noch offen</span><input type="checkbox" class="switch" id="planOpen" role="switch"></label>
+        <label class="row" data-plan-dated><span class="main title">Anreise</span><input type="date" id="planStart" value="${defaultStart()}" min="${isoDay(new Date())}"></label>
+        <label class="row" data-plan-open hidden><span class="main title">Ungefähr im</span><select id="planMonth">${MONTHS.map((x, i) => `<option value="${i}"${i === inspo.month ? " selected" : ""}>${x}</option>`).join("")}</select></label>
+        <label class="row" data-plan-open hidden><span class="main title">Jahr</span><select id="planYear">${[0, 1, 2].map((k) => new Date().getFullYear() + k).map((y) => `<option value="${y}"${y === new Date().getFullYear() + (inspo.month < new Date().getMonth() ? 1 : 0) ? " selected" : ""}>${y}</option>`).join("")}</select></label>
         <label class="row"><span class="main title">Nächte</span><select id="planNights">${Array.from({ length: 19 }, (_, i) => i + 2).map((n) => `<option value="${n}"${n === inspo.nights ? " selected" : ""}>${n}</option>`).join("")}</select></label>
         <label class="row"><span class="main title">Personen</span><select id="planPax">${Array.from({ length: 8 }, (_, i) => i + 1).map((n) => `<option value="${n}"${n === inspo.pax ? " selected" : ""}>${n}</option>`).join("")}</select></label>
       </div>
-      <p class="inspo-fine">Gespeichert nur in diesem Browser.</p>
+      <p class="inspo-fine">Gespeichert nur in diesem Browser. Das Datum kannst du später unter „Infos“ festlegen oder ändern.</p>
       <div class="sheet-acts">
         <button class="btn btn-lg" type="button" data-inspo-open="${esc(d.id)}">Zurück</button>
         <button class="btn btn-fill btn-lg" type="button" data-plan-create="${esc(d.id)}">${ic("plus")}Reise anlegen</button>
@@ -716,25 +722,44 @@
     </div>`);
   }
   function createMyTrip(destId) {
-    const start = $("#planStart").value, nights = Number($("#planNights").value) || 7, pax = Number($("#planPax").value) || 2;
-    if (!/^\d{4}-\d\d-\d\d$/.test(start)) { $("#planStart").focus(); return; }
-    const id = `x-${destId}-${start}`;
+    const open = $("#planOpen").checked, start = open ? "" : $("#planStart").value;
+    const nights = Number($("#planNights").value) || 7, pax = Number($("#planPax").value) || 2;
+    if (!open && !ISO_RE.test(start)) { $("#planStart").focus(); return; }
+    const month = Number($("#planMonth").value), year = Number($("#planYear").value);
+    const id = open ? `x-${destId}-${year}-${pad(month + 1)}` : `x-${destId}-${start}`;
     const list = lsGet("mytrips", []).filter((t) => t.id !== id);
-    list.push({ id, dest: destId, start, nights, pax });
+    list.push(open ? { id, dest: destId, start: "", month, year, nights, pax } : { id, dest: destId, start, nights, pax });
     lsSet("mytrips", list);
     go(`/${id}/`);
   }
+  // Reisedatum: Reisen ohne festes Datum (start: null, optional when: "2027") und eigene Entwürfe lassen sich in der App
+  // datieren (localStorage „<id>.start“: ISO-Datum oder "" = wieder offen). Tageslabels („Mi 11.11.“) werden dann neu berechnet.
+  const ISO_RE = /^\d{4}-\d\d-\d\d$/;
+  const startOverride = (id) => { const v = lsGet(id + ".start", null); return v === null ? null : ISO_RE.test(v) ? v : ""; };
+  const dayLabel = (d) => `${d.toLocaleDateString("de-DE", { weekday: "short" }).replace(".", "")} ${d.getDate()}.${d.getMonth() + 1}.`;
+  function applyDates(t) {
+    t.dateEditable = !t.start || !!t.mine;
+    const o = t.dateEditable ? startOverride(t.id) : null;
+    if (o !== null) t.start = o || null;
+    if (!t.start) { t.end = null; t.days.forEach((d) => { d.date = ""; }); return; }
+    if (o === null && !t.mine) return;  // festes Datum aus der Reisedatei: Labels bleiben
+    const s = dateOf(t.start), at = (i) => new Date(s.getFullYear(), s.getMonth(), s.getDate() + i);
+    t.days.forEach((d, i) => { d.date = dayLabel(at(i)); });
+    t.end = isoDay(at(t.days.length - 1));
+  }
   function buildMyTrip(t) {
     const d = INSPO.find((x) => x.id === t.dest);
-    if (!d || !/^\d{4}-\d\d-\d\d$/.test(t.start)) return null;
-    const n = Math.min(Math.max(Number(t.nights) || 7, 1), 30) + 1, s = dateOf(t.start), m = s.getMonth();
+    const o = startOverride(t.id), start = o !== null ? o : ISO_RE.test(t.start) ? t.start : "";
+    const year = clampInt(t.year, 2000, 2100, new Date().getFullYear());
+    if (!d || (!start && !Number.isInteger(t.month))) return null;
+    const n = Math.min(Math.max(Number(t.nights) || 7, 1), 30) + 1;
+    const s = start ? dateOf(start) : new Date(year, clampInt(t.month, 0, 11, 0), 1), m = s.getMonth();
     const pax = clampInt(t.pax, 1, 8, 2), cost = tripCost(d, pax, n - 1, true);
     const name = shortName(d), far = d.flight >= FAR, temp = d.temps[m], tip = tipOf(d, m);
     const highlights = d.highlights.map((h, i) => ({ id: "h" + (i + 1), cats: ["highlight"], name: h, wiki: "" }));
     const match = (part) => highlights.find((h) => { const a = fold(h.name), b = fold(part); return a.includes(b) || b.includes(a.split(/[ (]/)[0]); });
     const days = Array.from({ length: n }, (_, i) => {
-      const day = new Date(s.getFullYear(), s.getMonth(), s.getDate() + i);
-      const date = `${day.toLocaleDateString("de-DE", { weekday: "short" }).replace(".", "")} ${day.getDate()}.${day.getMonth() + 1}.`;
+      const date = start ? dayLabel(new Date(s.getFullYear(), s.getMonth(), s.getDate() + i)) : "";
       const last = i === n - 1;
       const text = last ? d.week[6] : i < 6 ? d.week[i] : "Freier Tag: Lieblingsorte, Ausflug oder einfach Pause";
       const parts = last ? [] : text.replace(/^(Ankommen|Ankunft)[^,&]*(,|&)?\s*/i, "").split(/\s*(?:,|&| und |→)\s*/).filter((x) => x.length > 2);
@@ -748,7 +773,8 @@
     const end = new Date(s.getFullYear(), s.getMonth(), s.getDate() + n - 1);
     return {
       id: t.id, mine: true, dest: d.id, title: name, icon: "/icons/reisen.svg", wiki: d.wiki, theme: "hub",
-      subtitle: `${d.country} · eigener Entwurf`, start: t.start, end: isoDay(end),
+      subtitle: `${d.country} · eigener Entwurf`, start: start || null, end: start ? isoDay(end) : null,
+      when: start ? "" : `${MONTHS[m]} ${year}`,
       center: { lat: d.ll[0], lng: d.ll[1], zoom: 11, name }, near: 3,
       notice: "Eigener Entwurf aus der Inspiration – gespeichert nur in diesem Browser.",
       cost: `ca. ${euro(...cost.total)} für ${pax} ${pax === 1 ? "Person" : "Personen"}`, hotel: null,
@@ -784,6 +810,7 @@
     };
   }
   lsGet("mytrips", []).map(buildMyTrip).filter(Boolean).forEach((t) => TRIPS.push(t));
+  TRIPS.forEach(applyDates);
 
   function onHubSheetClick(e) {
     const t = e.target;
@@ -807,6 +834,11 @@
     const sh = t.closest("[data-share-inspo]"); if (sh) return shareInspo(sh.dataset.shareInspo);
     const pl = t.closest("[data-plan]"); if (pl) return openPlanSheet(pl.dataset.plan);
     const pc = t.closest("[data-plan-create]"); if (pc) return createMyTrip(pc.dataset.planCreate);
+    if (t.id === "planOpen") {
+      document.querySelectorAll("[data-plan-open]").forEach((r) => { r.hidden = !t.checked; });
+      document.querySelector("[data-plan-dated]").hidden = t.checked;
+      return;
+    }
   }
   function initInspo() {
     $("#inspoQ").placeholder = "Ziel suchen";
@@ -948,7 +980,7 @@
   }
 
   // Datum (ISO) von Reisetag i
-  const dayIso = (i) => { const s = dateOf(TRIP.start); return isoDay(new Date(s.getFullYear(), s.getMonth(), s.getDate() + i)); };
+  const dayIso = (i) => { if (!TRIP.start) return ""; const s = dateOf(TRIP.start); return isoDay(new Date(s.getFullYear(), s.getMonth(), s.getDate() + i)); };
   // Programmpunkte eines Tages inkl. Buchungen (nach Uhrzeit einsortiert)
   function dayStops(i) {
     const stops = [...DAYS[i].stops], iso = dayIso(i);
@@ -1044,7 +1076,7 @@
     const hhmm = nowHM();
 
     $("#daynav").innerHTML = DAYS.map((d, i) =>
-      `<a href="#tag-${i + 1}" class="${i === today ? "is-today" : ""}"><small>${esc(d.date.split(" ")[0])}</small><b>${esc(parseInt(d.date.split(" ")[1], 10) || i + 1)}</b></a>`).join("");
+      `<a href="#tag-${i + 1}" class="${i === today ? "is-today" : ""}"><small>${esc(d.date ? d.date.split(" ")[0] : "Tag")}</small><b>${esc(parseInt(d.date.split(" ")[1], 10) || i + 1)}</b></a>`).join("");
 
     const openRain = new Set([...document.querySelectorAll(".rainbox[open]")].map((x) => x.dataset.rain));
     const openMaps = [...dayMaps.keys()];
@@ -1091,7 +1123,7 @@
         ${img ? `<div class="day-img is-loaded"><img src="${esc(img.src)}" alt="${esc(img.alt)}" loading="lazy" decoding="async" width="960" height="480"><a href="${esc(img.page)}" target="_blank" rel="noopener">Foto: Wikimedia</a></div>`
           : wikiSlot(d.wiki, "day-img", "large", true)}
         <div class="day-head">
-          <div class="day-kicker">Tag ${i + 1} · ${esc(d.date)}</div>
+          <div class="day-kicker">Tag ${i + 1}${d.date ? " · " + esc(d.date) : ""}</div>
           <h3 class="day-title">${esc(d.title)}</h3>
           ${tags ? `<div class="day-meta">${tags}</div>` : ""}
         </div>
@@ -1127,7 +1159,7 @@
   function markRainDays(data) {
     const t = data.daily.time;
     DAYS.forEach((_, i) => {
-      const box = $(`.rainbox[data-rain="${i}"]`), k = t.indexOf(dayIso(i));
+      const box = $(`.rainbox[data-rain="${i}"]`), k = TRIP.start ? t.indexOf(dayIso(i)) : -1;
       if (!box || k < 0) return;
       const prob = data.daily.precipitation_probability_max[k] || 0;
       if (prob < 60 && !RAIN_CODES.includes(data.daily.weather_code[k])) return;
@@ -1138,6 +1170,12 @@
 
   function renderNow() {
     const i = dayIndex(TRIP), box = $("#nowBox");
+    if (!TRIP.start) {
+      box.innerHTML = `<div class="list"><button class="row has-tile" type="button" data-act="date"><div class="tile">${ic("calendar")}</div>
+        <div class="main"><div class="title">Reisedatum festlegen</div><div class="text">Noch offen${TRIP.when ? " · geplant " + esc(TRIP.when) : ""}. Mit Datum gibt’s Wochentage, Wetter, Buchungen im Plan und Kalender-Export.</div></div>
+        <span class="trail">${ic("chevron-right")}</span></button></div>`;
+      box.hidden = false; return;
+    }
     if (i < 0 && i >= -21) {
       // Vor der Reise: nächste Buchung zeigen
       const b = nextBooking(TRIP);
@@ -1490,8 +1528,28 @@
         </div>
       </div>`);
   }
+  // Reisedatum festlegen/ändern (localStorage „<id>.start“, siehe applyDates)
+  function openDateSheet() {
+    showSheet(`<div class="sheet-content">
+      <h2 id="sheetTitle">Reisedatum</h2>
+      <p class="sheet-note">${DAYS.length} Tage${TRIP.when ? ", geplant " + esc(TRIP.when) : ""}.${TRIP.dateHint ? " " + esc(TRIP.dateHint) : ""}</p>
+      <div class="list form"><label class="row"><span class="main title">Anreise</span><input type="date" id="tripStart" value="${esc(TRIP.start || "")}"></label></div>
+      <p class="inspo-fine">Gespeichert nur in diesem Browser.</p>
+      <div class="sheet-acts">
+        ${TRIP.start ? `<button class="btn btn-lg" type="button" data-date-set="">Datum offen lassen</button>` : `<button class="btn btn-lg" type="button" data-close>Abbrechen</button>`}
+        <button class="btn btn-fill btn-lg" type="button" data-date-set="pick">Sichern</button>
+      </div>
+    </div>`);
+  }
+  function setTripDate(pick) {
+    const v = pick ? $("#tripStart").value : "";
+    if (pick && !ISO_RE.test(v)) { $("#tripStart").focus(); return; }
+    lsSet(TRIP.id + ".start", v);
+    location.reload();
+  }
   function onTripSheetClick(e) {
     const t = e.target;
+    const ds = t.closest("[data-date-set]"); if (ds) return setTripDate(ds.dataset.dateSet === "pick");
     const bt = t.closest("[data-bk-type]");
     if (bt) {
       bkType = bt.dataset.bkType;
@@ -1650,15 +1708,18 @@
   // ---------- Infos ----------
   function renderInfos() {
     $("#tools").innerHTML = `
-      <button class="row has-tile" type="button" data-act="ics"><div class="tile">${ic("calendar-plus")}</div>
-        <div class="main"><div class="title">Zum Kalender hinzufügen</div><div class="text">Alle Programmpunkte als Termine (.ics)</div></div></button>
+      ${TRIP.dateEditable ? `<button class="row has-tile" type="button" data-act="date"><div class="tile">${ic("calendar")}</div>
+        <div class="main"><div class="title">Reisedatum</div><div class="text">${esc(dateRange(TRIP))}</div></div><span class="trail">${ic("chevron-right")}</span></button>` : ""}
+      ${TRIP.start ? `<button class="row has-tile" type="button" data-act="ics"><div class="tile">${ic("calendar-plus")}</div>
+        <div class="main"><div class="title">Zum Kalender hinzufügen</div><div class="text">Alle Programmpunkte als Termine (.ics)</div></div></button>` : ""}
       <button class="row has-tile" type="button" data-act="share"><div class="tile">${ic("share")}</div>
         <div class="main"><div class="title">Reise teilen</div><div class="text">Link zu dieser Seite senden</div></div></button>
       ${TRIP.mine ? `<button class="row has-tile danger-row" type="button" data-act="delete"><div class="tile">${ic("trash-2")}</div>
         <div class="main"><div class="title">Entwurf löschen</div><div class="text">Entfernt die Reise samt Buchungen aus diesem Browser</div></div></button>` : ""}`;
     $("#tools").addEventListener("click", (e) => {
       const b = e.target.closest("[data-act]"); if (!b) return;
-      if (b.dataset.act === "ics") { exportCalendar(); toast("Kalenderdatei erstellt"); }
+      if (b.dataset.act === "date") openDateSheet();
+      else if (b.dataset.act === "ics") { exportCalendar(); toast("Kalenderdatei erstellt"); }
       else if (b.dataset.act === "delete") deleteMyTrip();
       else shareTrip();
     });
@@ -1747,7 +1808,10 @@
     const b = e.target.closest("[data-open]");
     if (b) openSheet(b.dataset.open);
   });
-  $("#nowBox").addEventListener("click", (e) => { const k = e.target.closest("[data-booking]"); if (k) openBooking(k.dataset.booking); });
+  $("#nowBox").addEventListener("click", (e) => {
+    if (e.target.closest('[data-act="date"]')) return openDateSheet();
+    const k = e.target.closest("[data-booking]"); if (k) openBooking(k.dataset.booking);
+  });
   initSheet(onTripSheetClick);
   initNavbar(TRIP.title, true);
   if (dayIndex(TRIP) >= 0 && dayIndex(TRIP) < DAYS.length) setInterval(() => { renderNow(); renderDays(); }, 60e3);

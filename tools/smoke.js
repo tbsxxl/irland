@@ -138,6 +138,17 @@ const SHOTS = process.argv[3];
     await page.click("#tab-infos"); await page.waitForTimeout(200);
     await Promise.all([page.waitForNavigation(), page.click('[data-act="delete"]')]);
     if ((await page.evaluate(() => (JSON.parse(localStorage.getItem("mytrips")) || []).length)) !== 0) errors.push("Eigene Reise wird nicht gelöscht");
+    // Entwurf mit offenem Datum: Monat/Jahr statt Anreise, Tage ohne Datum, Datum später unter Infos festlegen
+    await page.goto(BASE + "#inspiration/socotra", { waitUntil: "load" }); await page.waitForTimeout(500);
+    await page.click("#sheet [data-plan]"); await page.waitForTimeout(300);
+    await page.click("#planOpen"); await page.selectOption("#planMonth", "10"); await page.selectOption("#planYear", { index: 1 });
+    await Promise.all([page.waitForNavigation(), page.click("#sheet [data-plan-create]")]);
+    await page.waitForTimeout(500);
+    if (!/\/x-socotra-\d{4}-11\//.test(page.url()) || !/Datum offen · November/.test(await page.locator("#eyebrow").textContent())) errors.push("Entwurf ohne Datum: " + page.url());
+    if (!(await page.locator('#nowBox [data-act="date"]').count()) || /·/.test(await page.locator("#tag-1 .day-kicker").textContent())) errors.push("Entwurf ohne Datum: Tage haben ein Datum oder Aufforderung fehlt");
+    page.once("dialog", (d) => d.accept());
+    await page.goto(page.url().split("#")[0] + "#infos", { waitUntil: "load" }); await page.waitForTimeout(300);
+    await Promise.all([page.waitForNavigation(), page.click('[data-act="delete"]')]);
     // Daten: jedes Ziel mit 12 Temperaturen und Preisen, Monatstipps nur für vorhandene Ziele
     const bad = await page.evaluate(() => {
       const ids = new Set(window.INSPIRATION.map((d) => d.id));
@@ -196,6 +207,16 @@ const SHOTS = process.argv[3];
       await page.locator(".fav").first().click();
       await page.locator(".chip-fav").click(); await page.waitForTimeout(150);
       if ((await page.locator(".place").count()) !== 1) errors.push(`${trip.id}: Filter „Gemerkt“ zeigt nicht genau 1 Ort`);
+      // Reise ohne Datum: erst Datum festlegen (Blatt unter Infos), dann gibt es Wochentage und den Kalender-Export
+      await page.goto(url + "#infos", { waitUntil: "load" });
+      if (!(await page.locator('[data-act="ics"]').count())) {
+        await page.click('#tools [data-act="date"]'); await page.waitForTimeout(300);
+        await page.fill("#tripStart", "2027-05-12");
+        await Promise.all([page.waitForNavigation(), page.click('#sheet [data-date-set="pick"]')]);
+        await page.waitForTimeout(400);
+        if (!/Mai 2027/.test(await page.locator("#eyebrow").textContent()) || !/Mi 12\.5\./.test(await page.locator("#tag-1 .day-kicker").textContent()))
+          errors.push(`${trip.id}: Reisedatum wird nicht übernommen`);
+      }
       // Kalender-Export
       await page.goto(url + "#infos", { waitUntil: "load" });
       const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }).catch(() => null), page.click('[data-act="ics"]')]);
@@ -225,6 +246,7 @@ const SHOTS = process.argv[3];
     // Während der Reise: „Jetzt / Als Nächstes“ (Uhr auf Florenz, Do 12.11. 10:00 gestellt)
     const ctx2 = await browser.newContext({ ...opts, serviceWorkers: "block" });
     await ctx2.clock.setFixedTime(new Date(2026, 10, 12, 10, 0));
+    await ctx2.addInitScript(() => localStorage.setItem("florenz.start", JSON.stringify("2026-11-11")));  // Florenz hat kein festes Datum
     const p2 = await ctx2.newPage();
     await p2.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (r) => r.abort());
     await p2.goto(BASE + "florenz/#plan", { waitUntil: "load" });

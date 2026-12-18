@@ -30,7 +30,12 @@ keine npm-Abhängigkeiten. Cloudflare baut jeden Push auf `main` automatisch.
   Karten, Budget-Filter, Sortierung „Günstig“, Vergleich und eigene Reisen nutzen denselben Wert.
   Im `localStorage`: `inspo.month`, `inspo.view`, `inspo.favs` (auch als „Gemerkte Ideen“ auf der Übersicht),
   `inspo.prefs` (Personen, Nächte, vor Ort, Sortierung, Flugzeit, Budget). Fotos lädt dieselbe Action.
-- Eigene Reisen: „Als Reise planen“ im Ziel-Blatt speichert `{id: "x-<ziel>-<datum>", dest, start, nights}` in `localStorage`
+- Reisen ohne festes Datum: `start: null`, optional `when: "2027"` und `dateHint` (z. B. Wochentag der Anreise). Status „Datum offen“,
+  Karte unter „Anstehend“ mit „Geplant“, Tage nur „Tag N“, kein Kalender-Export. „Reisedatum festlegen“ (Plan oben und Infos) speichert
+  `<id>.start` im `localStorage` (ISO oder "" = wieder offen); `applyDates()` rechnet dann Wochentage/Daten der Tage neu. Gilt für
+  Reisen ohne Datum in der Datei und eigene Entwürfe; Reisen mit festem `start` bleiben fest. Florenz steht so auf „2027, Datum offen“.
+- Eigene Reisen: „Als Reise planen“ im Ziel-Blatt speichert `{id: "x-<ziel>-<datum>", dest, start, nights}` (oder mit Schalter
+  „Datum noch offen“ `{id: "x-<ziel>-<jahr>-<monat>", start: "", month, year, …}`) in `localStorage`
   `mytrips`; `buildMyTrip()` baut daraus beim Laden eine normale Reise (Tagesplan aus `week`, Checklisten, Infos) unter `/<id>/`.
   Nur in diesem Browser; „Entwurf löschen“ unter Infos.
 - Buchungen (Flug, Hotel, Zug, Mietwagen, Ticket): fest in der Reisedatei als `bookings: [{type, title, date, time, info, ref, url}]`

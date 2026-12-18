@@ -1,5 +1,5 @@
-/* Reise: Florenz (November 2026). Aufbau siehe README.md.
-   ENTWURF: Hotel und Flugzeiten fehlen noch – hotel eintragen, dann rechnet die Seite Entfernungen ab dem Hotel. */
+/* Reise: Florenz (2027, Datum offen – in der App unter „Infos → Reisedatum“ festlegen). Aufbau siehe README.md.
+   ENTWURF: Datum, Hotel und Flugzeiten fehlen noch – hotel eintragen, dann rechnet die Seite Entfernungen ab dem Hotel. */
 (() => {
 const TRIP = {
   id: "florenz",
@@ -8,19 +8,20 @@ const TRIP = {
   wiki: "Florence",
   theme: "florenz", themeColor: "#9A4126",
   subtitle: "Toskana · Kunst, Essen & Ausflüge",
-  start: "2026-11-11",
-  end: "2026-11-18",
+  start: null,           // Datum offen; festes Datum hier als "JJJJ-MM-TT" eintragen
+  when: "2027",
+  dateHint: "Der Plan ist auf eine Anreise am Mittwoch abgestimmt: Rom am Samstag, Ausflug am Montag (dann sind Uffizien, Accademia und Pitti zu).",
   center: { lat: 43.7700, lng: 11.2545, zoom: 15, name: "Florenz" },
   near: 1,
   indoor: ["kunst", "kirche", "markt"],  // Kategorien für „Bei Regen: Ideen für drinnen“
   tz: "Europe/Rome",
-  notice: "Entwurf: Hotel und Flugzeiten fehlen noch. Bis dahin gelten Entfernungen ab dem Dom.",
+  notice: "Entwurf für 2027: Datum, Hotel und Flüge fehlen noch. Bis dahin gelten Entfernungen ab dem Dom.",
   cost: "",
   hotel: null,
   base: { name: "Dom (Santa Maria del Fiore)", label: "vom Dom", around: "um den Dom", lat: 43.77310, lng: 11.25600 },
   facts: [
     { label: "Dauer", value: "8 Tage / 7 Nächte" },
-    { label: "Wetter November", value: "8–15 °C, regnerisch, Sonnenuntergang ca. 16:50" },
+    { label: "Beste Reisezeit", value: "April–Juni und September–Oktober; im November 8–15 °C und oft Regen" },
     { label: "Tempo", value: "Entspannt: ein Highlight pro Tag, Extras nur bei Lust" }
   ]
 };
@@ -32,7 +33,7 @@ const IMAGES = {};
    Rom am Samstag, Oltrarno am Sonntag (Pitti offen), Ausflug am Montag (Uffizien, Accademia, Pitti zu). */
 const DAYS = [
   {
-    date: "Mi 11.11.", wiki: "it:Piazzale Michelangelo", title: "Ankommen & Sonnenuntergang am Piazzale", tip: "Sonnenuntergang ca. 16:50",
+    date: "Mi 11.11.", wiki: "it:Piazzale Michelangelo", title: "Ankommen & Sonnenuntergang am Piazzale", tip: "Sonnenuntergang im November ca. 16:50, im Juni ca. 20:50",
     stops: [
       { time: "14:00", icon: "plane", text: "Ankunft & Transfer ins Hotel (ab FLR: Tram T2 bis Unità, ca. 20 Min.)" },
       { time: "15:15", icon: "footprints", text: "Erster Bummel: Piazza della Signoria & Altstadt", place: "signoria" },
@@ -543,7 +544,7 @@ const CHECKLISTS = [
 
 const INFOS = [
   { icon: "ticket", title: "Tickets vorab", text: "Dom-Kuppel (Kombiticket mit Campanile, Baptisterium & Dommuseum), Uffizien, Accademia und Kolosseum haben Zeitfenster und sind oft ausgebucht – vor der Reise online buchen." },
-  { icon: "camera", title: "Beste Zeit für Fotos", text: "Ponte Vecchio früh morgens oder zum Sonnenuntergang. Piazzale Michelangelo zum Sonnenuntergang (im November ca. 16:50)." },
+  { icon: "camera", title: "Beste Zeit für Fotos", text: "Ponte Vecchio früh morgens oder zum Sonnenuntergang. Piazzale Michelangelo zum Sonnenuntergang (im November ca. 16:50, im Juni ca. 20:50)." },
   { icon: "calendar-x", title: "Montags geschlossen", text: "Uffizien, Accademia und Palazzo Pitti haben montags Ruhetag. Deshalb ist Montag der Ausflugstag." },
   { icon: "plane", title: "Flughafen → Stadt", text: "Von Florenz (FLR) mit der Tram T2 bis Unità in ca. 20 Min. Von Pisa (PSA) mit dem PisaMover und Zug in ca. 1 Std. 15 Min." },
   { icon: "train-front", title: "Zug", text: "Regionalzüge (Pisa, Lucca) am Bahnsteig oder in der Trenitalia-App kaufen; Papiertickets vor der Fahrt entwerten." },
